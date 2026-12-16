@@ -1,0 +1,6 @@
+{
+  "name": "LexIAParaguay Inteligencia Jurídica",
+  "description": "Plataforma LegalTech experta en derecho paraguayo con verificación en fuentes oficiales vigentes (BACN, PJ, Gaceta Oficial, CSJ), editor por cláusulas, agente jurídico multi-rol, plazos procesales, expedientes, facturación en guaraníes y herramientas documentales.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

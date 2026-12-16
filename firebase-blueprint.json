@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public studio member metadata",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["socio", "abogado", "pasante", "cliente"] },
+        "plan": { "type": "string", "enum": ["Free", "Plus", "Individual", "Firm starter", "Enterprise"] },
+        "estudio": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "plan", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII for authenticated user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "matriculaCSJ": { "type": "string", "maxLength": 40 },
+        "ruc": { "type": "string", "maxLength": 32 },
+        "telefono": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Paraguayan legal client with C.I. or RUC and intake status",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tipoPersona": { "type": "string", "enum": ["Fisica", "Juridica"] },
+        "documentoTipo": { "type": "string", "enum": ["CI", "RUC"] },
+        "documentoNumero": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
+        "telefono": { "type": "string", "maxLength": 40 },
+        "domicilio": { "type": "string", "maxLength": 240 },
+        "intakeStatus": { "type": "string", "enum": ["Pendiente", "Completado"] },
+        "intakeRespuestas": { "type": "string", "maxLength": 8000 },
+        "portalCodigo": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "nombre", "tipoPersona", "documentoTipo", "documentoNumero", "intakeStatus", "createdAt", "updatedAt"]
+    },
+    "Matter": {
+      "title": "Matter",
+      "description": "Judicial or extrajudicial matter (Expediente)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caratula": { "type": "string", "minLength": 2, "maxLength": 260 },
+        "nroExpediente": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "juzgado": { "type": "string", "maxLength": 180 },
+        "fuero": { "type": "string", "enum": ["Civil y Comercial", "Laboral", "Penal", "Contencioso-Administrativo", "Niñez y Adolescencia", "Corporativo"] },
+        "etapa": { "type": "string", "maxLength": 120 },
+        "estado": { "type": "string", "enum": ["Activo", "En Trámite", "Con Sentencia", "Archivado"] },
+        "proximoPlazo": { "type": "string", "maxLength": 64 },
+        "descripcion": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "caratula", "nroExpediente", "fuero", "estado", "createdAt", "updatedAt"]
+    },
+    "LegalDocument": {
+      "title": "LegalDocument",
+      "description": "Paginated legal document with version history and Ley 6822/2021 signature state",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matterId": { "type": "string", "maxLength": 128 },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "tipo": { "type": "string", "enum": ["Demanda", "Contrato", "Dictamen", "Poder", "Recurso", "Acta", "Otros"] },
+        "contenido": { "type": "string", "maxLength": 60000 },
+        "version": { "type": "integer" },
+        "estadoFirma": { "type": "string", "enum": ["Borrador", "Firma Electrónica Ley 6822", "Ante Escribano"] },
+        "fuentesCitadas": { "type": "array", "maxLength": 20 },
+        "hashSha256": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "titulo", "tipo", "contenido", "version", "estadoFirma", "createdAt", "updatedAt"]
+    },
+    "WatchItem": {
+      "title": "WatchItem",
+      "description": "Normative Git-style watch item for Paraguayan laws",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "norma": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "fuenteOficial": { "type": "string", "maxLength": 240 },
+        "estado": { "type": "string", "enum": ["Vigente", "Modificada", "Derogada", "Proyecto"] },
+        "ultimoCommit": { "type": "string", "maxLength": 80 },
+        "resumenCambio": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "norma", "titulo", "estado", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Paraguayan legal invoice in Guaranies with IVA 10% and Timbrado",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matterId": { "type": "string", "maxLength": 128 },
+        "timbrado": { "type": "string", "minLength": 6, "maxLength": 16 },
+        "nroFactura": { "type": "string", "minLength": 5, "maxLength": 24 },
+        "rucReceptor": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "concepto": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "montoGravado10": { "type": "number" },
+        "iva10": { "type": "number" },
+        "totalGs": { "type": "number" },
+        "estado": { "type": "string", "enum": ["Borrador", "Emitida", "Cobrada", "Anulada"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "timbrado", "nroFactura", "rucReceptor", "concepto", "montoGravado10", "iva10", "totalGs", "estado", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and legal compliance audit trail",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "accion": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "entidad": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "entidadId": { "type": "string", "maxLength": 128 },
+        "detalle": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "accion", "entidad", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public profile metadata for studio members"
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private PII (email, matricula CSJ, RUC, phone) isolated per user"
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Legal clients with Paraguayan C.I. / RUC and intake status"
+    },
+    "/matters/{matterId}": {
+      "schema": { "$ref": "#/entities/Matter" },
+      "description": "Judicial and corporate matters (expedientes)"
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/LegalDocument" },
+      "description": "Legal documents with clause versions and signature state"
+    },
+    "/watchlist/{watchId}": {
+      "schema": { "$ref": "#/entities/WatchItem" },
+      "description": "LexIA Watch Paraguay tracked statutes and decrees"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Guaranies billing with IVA 10% and SET/DNIT Timbrado"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Compliance audit logs under Ley 6534/2020"
+    }
+  }
+}

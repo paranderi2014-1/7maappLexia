@@ -1,0 +1,346 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isEmailVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'jurispyparanderi@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'plan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'plan', 'estudio', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['socio', 'abogado', 'pasante', 'cliente']
+        && data.plan in ['Free', 'Plus', 'Individual', 'Firm starter', 'Enterprise']
+        && (!('estudio' in data) || (data.estudio is string && data.estudio.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'matriculaCSJ', 'ruc', 'telefono', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('matriculaCSJ' in data) || (data.matriculaCSJ is string && data.matriculaCSJ.size() <= 40))
+        && (!('ruc' in data) || (data.ruc is string && data.ruc.size() <= 32))
+        && (!('telefono' in data) || (data.telefono is string && data.telefono.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['ownerId', 'nombre', 'tipoPersona', 'documentoTipo', 'documentoNumero', 'intakeStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nombre', 'tipoPersona', 'documentoTipo', 'documentoNumero', 'email', 'telefono', 'domicilio', 'intakeStatus', 'intakeRespuestas', 'portalCodigo', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 160
+        && data.tipoPersona in ['Fisica', 'Juridica']
+        && data.documentoTipo in ['CI', 'RUC']
+        && data.documentoNumero is string && data.documentoNumero.size() >= 3 && data.documentoNumero.size() <= 32
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('telefono' in data) || (data.telefono is string && data.telefono.size() <= 40))
+        && (!('domicilio' in data) || (data.domicilio is string && data.domicilio.size() <= 240))
+        && data.intakeStatus in ['Pendiente', 'Completado']
+        && (!('intakeRespuestas' in data) || (data.intakeRespuestas is string && data.intakeRespuestas.size() <= 8000))
+        && (!('portalCodigo' in data) || (data.portalCodigo is string && data.portalCodigo.size() <= 32))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatter(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'caratula', 'nroExpediente', 'fuero', 'estado', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'caratula', 'nroExpediente', 'juzgado', 'fuero', 'etapa', 'estado', 'proximoPlazo', 'descripcion', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.clientId)
+        && data.caratula is string && data.caratula.size() >= 2 && data.caratula.size() <= 260
+        && data.nroExpediente is string && data.nroExpediente.size() >= 1 && data.nroExpediente.size() <= 64
+        && (!('juzgado' in data) || (data.juzgado is string && data.juzgado.size() <= 180))
+        && data.fuero in ['Civil y Comercial', 'Laboral', 'Penal', 'Contencioso-Administrativo', 'Niñez y Adolescencia', 'Corporativo']
+        && (!('etapa' in data) || (data.etapa is string && data.etapa.size() <= 120))
+        && data.estado in ['Activo', 'En Trámite', 'Con Sentencia', 'Archivado']
+        && (!('proximoPlazo' in data) || (data.proximoPlazo is string && data.proximoPlazo.size() <= 64))
+        && (!('descripcion' in data) || (data.descripcion is string && data.descripcion.size() <= 4000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLegalDocument(data) {
+      return data.keys().hasAll(['ownerId', 'titulo', 'tipo', 'contenido', 'version', 'estadoFirma', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'matterId', 'titulo', 'tipo', 'contenido', 'version', 'estadoFirma', 'fuentesCitadas', 'hashSha256', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && (!('matterId' in data) || (data.matterId is string && data.matterId.size() <= 128))
+        && data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 220
+        && data.tipo in ['Demanda', 'Contrato', 'Dictamen', 'Poder', 'Recurso', 'Acta', 'Otros']
+        && data.contenido is string && data.contenido.size() <= 60000
+        && data.version is int && data.version >= 1 && data.version <= 9999
+        && data.estadoFirma in ['Borrador', 'Firma Electrónica Ley 6822', 'Ante Escribano']
+        && (!('fuentesCitadas' in data) || (data.fuentesCitadas is list && data.fuentesCitadas.size() <= 20 && (data.fuentesCitadas.size() == 0 || data.fuentesCitadas[0] is string)))
+        && (!('hashSha256' in data) || (data.hashSha256 is string && data.hashSha256.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchItem(data) {
+      return data.keys().hasAll(['ownerId', 'norma', 'titulo', 'estado', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'norma', 'titulo', 'fuenteOficial', 'estado', 'ultimoCommit', 'resumenCambio', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.norma is string && data.norma.size() >= 1 && data.norma.size() <= 120
+        && data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 240
+        && (!('fuenteOficial' in data) || (data.fuenteOficial is string && data.fuenteOficial.size() <= 240))
+        && data.estado in ['Vigente', 'Modificada', 'Derogada', 'Proyecto']
+        && (!('ultimoCommit' in data) || (data.ultimoCommit is string && data.ultimoCommit.size() <= 80))
+        && (!('resumenCambio' in data) || (data.resumenCambio is string && data.resumenCambio.size() <= 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'timbrado', 'nroFactura', 'rucReceptor', 'concepto', 'montoGravado10', 'iva10', 'totalGs', 'estado', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'matterId', 'timbrado', 'nroFactura', 'rucReceptor', 'concepto', 'montoGravado10', 'iva10', 'totalGs', 'estado', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.clientId)
+        && (!('matterId' in data) || (data.matterId is string && data.matterId.size() <= 128))
+        && data.timbrado is string && data.timbrado.size() >= 6 && data.timbrado.size() <= 16
+        && data.nroFactura is string && data.nroFactura.size() >= 5 && data.nroFactura.size() <= 24
+        && data.rucReceptor is string && data.rucReceptor.size() >= 3 && data.rucReceptor.size() <= 32
+        && data.concepto is string && data.concepto.size() >= 2 && data.concepto.size() <= 240
+        && data.montoGravado10 is number && data.montoGravado10 >= 0
+        && data.iva10 is number && data.iva10 >= 0
+        && data.totalGs is number && data.totalGs >= 0
+        && data.estado in ['Borrador', 'Emitida', 'Cobrada', 'Anulada']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'accion', 'entidad', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actorEmail', 'accion', 'entidad', 'entidadId', 'detalle', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 160))
+        && data.accion is string && data.accion.size() >= 2 && data.accion.size() <= 120
+        && data.entidad is string && data.entidad.size() >= 2 && data.entidad.size() <= 64
+        && (!('entidadId' in data) || (data.entidadId is string && data.entidadId.size() <= 128))
+        && (!('detalle' in data) || (data.detalle is string && data.detalle.size() <= 1000))
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isEmailVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role in ['abogado', 'pasante', 'cliente'] || isAdmin());
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'estudio', 'updatedAt'])
+            && incoming().role == existing().role
+            && incoming().plan == existing().plan
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/info {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'matriculaCSJ', 'ruc', 'telefono', 'updatedAt']);
+        allow delete: if isValidId(userId) && isAdmin();
+      }
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(clientId)
+        && isEmailVerified()
+        && isValidClient(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId)
+        && isEmailVerified()
+        && isValidClient(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'tipoPersona', 'documentoTipo', 'documentoNumero', 'email', 'telefono', 'domicilio', 'intakeStatus', 'intakeRespuestas', 'portalCodigo', 'updatedAt'])
+        );
+      allow delete: if isValidId(clientId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /matters/{matterId} {
+      allow get: if isValidId(matterId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(matterId)
+        && isEmailVerified()
+        && isValidMatter(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/clients/$(incoming().clientId))
+        && get(/databases/$(database)/documents/clients/$(incoming().clientId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(matterId)
+        && isEmailVerified()
+        && isValidMatter(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().estado != 'Archivado' && incoming().diff(existing()).affectedKeys().hasOnly(['caratula', 'nroExpediente', 'juzgado', 'fuero', 'etapa', 'estado', 'proximoPlazo', 'descripcion', 'updatedAt']))
+        );
+      allow delete: if isValidId(matterId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(documentId)
+        && isEmailVerified()
+        && isValidLegalDocument(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(documentId)
+        && isEmailVerified()
+        && isValidLegalDocument(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().estadoFirma != 'Ante Escribano' && incoming().diff(existing()).affectedKeys().hasOnly(['matterId', 'titulo', 'tipo', 'contenido', 'version', 'estadoFirma', 'fuentesCitadas', 'hashSha256', 'updatedAt']))
+        );
+      allow delete: if isValidId(documentId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /watchlist/{watchId} {
+      allow get: if isValidId(watchId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(watchId)
+        && isEmailVerified()
+        && isValidWatchItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(watchId)
+        && isEmailVerified()
+        && isValidWatchItem(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['norma', 'titulo', 'fuenteOficial', 'estado', 'ultimoCommit', 'resumenCambio', 'updatedAt'])
+        );
+      allow delete: if isValidId(watchId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(invoiceId)
+        && isEmailVerified()
+        && isValidInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/clients/$(incoming().clientId))
+        && get(/databases/$(database)/documents/clients/$(incoming().clientId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(invoiceId)
+        && isEmailVerified()
+        && isValidInvoice(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().estado != 'Anulada' && incoming().diff(existing()).affectedKeys().hasOnly(['matterId', 'timbrado', 'nroFactura', 'rucReceptor', 'concepto', 'montoGravado10', 'iva10', 'totalGs', 'estado', 'updatedAt']))
+        );
+      allow delete: if isValidId(invoiceId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isEmailVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId)
+        && isEmailVerified()
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
